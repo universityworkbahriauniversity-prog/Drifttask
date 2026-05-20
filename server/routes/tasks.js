@@ -129,11 +129,7 @@ router.put('/:taskId', auth, async (req, res) => {
       return res.status(404).json({ error: 'Group not found' });
     }
     
-    // NEW: Get member object to check role
-    const member = group.members.find(
-      (m) => m.user.toString() === req.user.userId
-    );
-    
+    const member = group.members.find(m => m.user.toString() === req.user.userId);
     if (!member) {
       return res.status(403).json({ error: 'You are not a member of this group' });
     }
@@ -141,28 +137,20 @@ router.put('/:taskId', auth, async (req, res) => {
     const isAdmin = member.role === 'admin';
     const isCreator = task.createdBy.toString() === req.user.userId;
     
-    // NEW: Check permission for assignedTo change
+    // Permission checks
     if (assignedTo !== undefined && assignedTo !== task.assignedTo?.toString()) {
       if (!isAdmin) {
-        return res.status(403).json({ 
-          error: 'Only group admin can reassign tasks' 
-        });
+        return res.status(403).json({ error: 'Only group admin can reassign tasks' });
       }
-      
-      // NEW: Verify new assignee is a member
       if (assignedTo) {
-        const isAssignedToMember = group.members.some(
-          (m) => m.user.toString() === assignedTo
-        );
+        const isAssignedToMember = group.members.some(m => m.user.toString() === assignedTo);
         if (!isAssignedToMember) {
           return res.status(400).json({ error: 'Assigned user is not a member of this group' });
         }
       }
     }
     
-    // NEW: Regular members can only update status of tasks they didn't create
     if (!isAdmin && !isCreator) {
-      // Allow only status update for non-creator members
       if (title !== undefined || description !== undefined || 
           assignedTo !== undefined || priority !== undefined || 
           dueDate !== undefined) {
@@ -172,6 +160,7 @@ router.put('/:taskId', auth, async (req, res) => {
       }
     }
     
+    // Update fields
     if (title !== undefined) task.title = title;
     if (description !== undefined) task.description = description;
     if (assignedTo !== undefined) task.assignedTo = assignedTo;
@@ -182,7 +171,12 @@ router.put('/:taskId', auth, async (req, res) => {
     task.updatedAt = Date.now();
     await task.save();
     
-    res.json(task);
+    // Populate the response with assignedTo and createdBy user details
+    const populatedTask = await Task.findById(task._id)
+      .populate('assignedTo', 'name email')
+      .populate('createdBy', 'name email');
+    
+    res.json(populatedTask);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });

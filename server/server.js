@@ -9,9 +9,11 @@ const groupRoutes = require('./routes/groups');
 const taskRoutes = require('./routes/tasks');
 const http = require('http');
 const socketIo = require('socket.io');
+const uploadRoutes = require('./routes/upload');
+const path = require('path');
 
 
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 // 🔥 ADD THIS BEFORE CONNECTING
 dns.setServers(['8.8.8.8', '1.1.1.1']);
@@ -30,6 +32,7 @@ app.use('/api/auth', authRoutes);
 
 app.use('/api/groups', groupRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/upload', uploadRoutes);
 
 // Test route
 app.get('/', (req, res) => {
@@ -47,60 +50,154 @@ mongoose.connect(process.env.MONGO_URI)
 const server = http.createServer(app);
 const io = socketIo(server, {
   cors: {
-    origin: ["http://localhost:5173", "http://127.0.0.1:5173"],
+    origin: true,
     methods: ["GET", "POST"],
     credentials: true
   }
 });
 
+// Make io accessible in routes
+app.set('io', io);
+
 io.on('connection', (socket) => {
   console.log('✅ Client connected:', socket.id);
 
-  // Join a group room
+  // Join group room
   socket.on('join-group', (groupId) => {
     socket.join(groupId);
-    console.log(`Socket ${socket.id} joined room: ${groupId}`);
+
+    console.log(
+      `✅ ${socket.id} joined ${groupId}`
+    );
+
+    console.log(
+      'Rooms:',
+      [...socket.rooms]
+    );
   });
 
-  // Leave a group room
+  // Leave group room
   socket.on('leave-group', (groupId) => {
     socket.leave(groupId);
-    console.log(`Socket ${socket.id} left room: ${groupId}`);
+
+    console.log(
+      `Socket ${socket.id} left room: ${groupId}`
+    );
   });
 
-  // Handle code change and broadcast to room
-  socket.on('code-change', (data) => {
-    const { groupId, taskId, code } = data;
-    console.log(`Code change for task ${taskId} in group ${groupId}`);
-    // Broadcast to EVERYONE in the room (including sender? Usually exclude self)
-    socket.to(groupId).emit('code-update', { taskId, code });
+  // Typing indicators
+  socket.on('typing-start', (data) => {
+    socket.to(data.groupId).emit('user-typing', {
+      taskId: data.taskId,
+      userName: data.userName
+    });
   });
 
-  // Save to database
-  socket.on('save-code', async (data) => {
-    const { taskId, code, userId } = data;
+  socket.on('typing-stop', (data) => {
+    socket.to(data.groupId).emit('user-stop-typing', {
+      taskId: data.taskId
+    });
+  });
+
+  // Real-time code sync
+  socket.on('code-change', ({ groupId, taskId, code }) => {
+    console.log(
+      `Code change for task ${taskId} in group ${groupId}`
+    );
+
+    // Send to everyone EXCEPT sender
+    socket.to(groupId).emit('code-update', {
+      taskId,
+      code
+    });
+  });
+
+  // Save code to DB
+  socket.on('save-code', async ({ taskId, code, userId }) => {
     try {
       const Task = require('./models/Task');
       const Group = require('./models/Group');
-      
+
       const task = await Task.findById(taskId);
+
       if (!task) return;
-      
+
       const group = await Group.findById(task.groupId);
-      const isMember = group.members.some(m => m.user.toString() === userId);
+
+      if (!group) return;
+
+      const isMember = group.members.some(
+        (m) => m.user.toString() === userId
+      );
+
       if (!isMember) return;
-      
+
       task.code = code;
       task.updatedAt = Date.now();
+
       await task.save();
-      console.log(`💾 Code saved for task ${taskId}`);
+
+      console.log(
+        `💾 Code saved for task ${taskId}`
+      );
     } catch (err) {
-      console.error('Save error:', err);
+      console.error('❌ Save error:', err);
     }
   });
 
-  socket.on('disconnect', () => {
-    console.log('❌ Client disconnected:', socket.id);
+  // Real-time task creation
+  socket.on('task-created', (data) => {
+    socket.to(data.groupId).emit('task-created', { task: data.task });
+  });
+
+// Real-time task deletion
+  socket.on('task-deleted', (data) => {
+    socket.to(data.groupId).emit('task-deleted', { 
+      taskId: data.taskId, 
+      taskTitle: data.taskTitle 
+    });
+  });
+
+  // ========== NEW: REAL-TIME FILE UPLOAD ==========
+  socket.on('file-uploaded', (data) => {
+    console.log(`📎 File uploaded to task ${data.taskId} in group ${data.groupId}`);
+    socket.to(data.groupId).emit('new-attachment', {
+      taskId: data.taskId,
+      attachment: data.attachment
+    });
+  });
+
+  // ========== NEW: REAL-TIME TASK STATUS UPDATE ==========
+  socket.on('task-status-updated', (data) => {
+    console.log(`🔄 Task ${data.taskId} status changed to ${data.status} in group ${data.groupId}`);
+    socket.to(data.groupId).emit('status-updated', {
+      taskId: data.taskId,
+      status: data.status
+    });
+  });
+
+  // ========== NEW: REAL-TIME TASK EDIT ==========
+  socket.on('task-updated', (data) => {
+    console.log(`✏️ Task ${data.taskId} updated in group ${data.groupId}`);
+    socket.to(data.groupId).emit('task-updated-broadcast', {
+      taskId: data.taskId,
+      updatedData: data.updatedData
+    });
+  });
+  // File deleted event
+  socket.on('file-deleted', (data) => {
+    console.log(`🗑️ File deleted from task ${data.taskId} in group ${data.groupId}`);
+    socket.to(data.groupId).emit('attachment-deleted', {
+      taskId: data.taskId,
+      attachmentId: data.attachmentId
+    });
+  });
+
+  socket.on('disconnect', (reason) => {
+    console.log(
+      `❌ Client disconnected: ${socket.id}`,
+      reason
+    );
   });
 });
 

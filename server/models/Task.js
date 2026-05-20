@@ -12,6 +12,17 @@ const TaskSchema = new mongoose.Schema({
   code: { type: String, default: '' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
+  attachments: [
+  {
+    filename: String,
+    url: String,
+    publicId: String,
+    uploadedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  ],
 });
 
 module.exports = mongoose.model('Task', TaskSchema);

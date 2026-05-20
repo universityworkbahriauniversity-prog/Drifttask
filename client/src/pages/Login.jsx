@@ -15,32 +15,44 @@ const Login = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f3f4f6' }}>
-      <div style={{ backgroundColor: 'white', padding: '2rem', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', width: '24rem' }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1.5rem', textAlign: 'center' }}>DriftTask Login</h1>
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="card" style={{ maxWidth: '420px', width: '100%', padding: '40px', margin: '20px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '32px' }}>
+          <h1 style={{ fontSize: '36px', fontWeight: 'bold', marginBottom: '8px' }} className="gradient-text">DriftTask</h1>
+          <p style={{ color: '#64748b' }}>Collaborative Task Management</p>
+        </div>
         <form onSubmit={handleSubmit}>
-          <input
-            type="email"
-            placeholder="Email"
-            style={{ width: '100%', padding: '0.5rem', border: '1px solid #ccc', borderRadius: '4px', marginBottom: '1rem' }}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            style={{ width: '100%', padding: '0.5rem', border: '1px solid #ccc', borderRadius: '4px', marginBottom: '1rem' }}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          <button type="submit" style={{ width: '100%', backgroundColor: '#3b82f6', color: 'white', padding: '0.5rem', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
-            Login
+          <div style={{ marginBottom: '20px' }}>
+            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', color: '#1e293b' }}>Email Address</label>
+            <input
+              type="email"
+              className="input-modern"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+          <div style={{ marginBottom: '28px' }}>
+            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', color: '#1e293b' }}>Password</label>
+            <input
+              type="password"
+              className="input-modern"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+          <button type="submit" className="btn-primary" style={{ width: '100%', padding: '12px', fontSize: '16px' }}>
+            Sign In
           </button>
         </form>
-        <p style={{ textAlign: 'center', marginTop: '1rem' }}>
-          No account? <Link to="/register" style={{ color: '#3b82f6' }}>Register</Link>
+        <p style={{ textAlign: 'center', marginTop: '24px', color: '#64748b' }}>
+          Don't have an account?{' '}
+          <Link to="/register" style={{ color: '#4361ee', textDecoration: 'none', fontWeight: '600' }}>
+            Create Account
+          </Link>
         </p>
       </div>
     </div>

@@ -11,10 +11,26 @@ export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      if (socket) {
+        socket.disconnect();
+        setSocket(null);
+      }
+      return;
+    }
+
+    // Simple socket connection - guaranteed to work
     const newSocket = io('http://localhost:5000');
+
+    newSocket.on('connect', () => {
+      console.log('✅ Socket connected:', newSocket.id);
+    });
+
     setSocket(newSocket);
-    return () => newSocket.close();
+
+    return () => {
+      newSocket.disconnect();
+    };
   }, [user]);
 
   return (
